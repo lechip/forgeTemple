@@ -12,6 +12,7 @@ This repository contains only the factory. It has no application code, no packag
 - `plugins/forgetemple/plugin.json`: the native Antigravity 2.0 plugin manifest.
 - `plugins/forgetemple/skills/factory/SKILL.md`: the orchestrator. The `/forgetemple:factory` command.
 - `plugins/forgetemple/skills/init/SKILL.md`: sets up the project files. The `/forgetemple:init` command.
+- `plugins/forgetemple/skills/pr-review-guide/`: writes the PR description as a guided review tour. The factory runs it after the PR is open. A person can run it on any PR with `/forgetemple:pr-review-guide`.
 - `plugins/forgetemple/agents/`: 5 agents: `spec-writer`, `implementer`, `reviewer-code`, `reviewer-security`, `approver`.
 - `plugins/forgetemple/templates/coding-standards.md`: the code rules and test rules. `init` copies it to `docs/coding-standards.md` in the project, and `reviewer-code` applies them there.
 - `plugins/forgetemple/templates/dashboard.html`: shows the state of each job. `init` copies it to `factory/dashboard.html` in the project.
@@ -28,6 +29,8 @@ Keep these when you edit the factory:
 - **Files carry the context.** Agents talk through files in the job folder. Each file has a status line that the orchestrator reads.
 - **The orchestrator does not do the work.** It never writes code, specs, or reviews. It is the only writer of `job.json`.
 - **Models.** Agents default to `sonnet` in Claude Code, `neon` in Antigravity, and `sol` in Codex. Each agent model is a plugin setting, and a "Factory models" section in the project `CLAUDE.md` (or `AGENTS.md` / `GEMINI.md`) overrides it. The orchestrator resolves the models and passes them when it starts each agent.
+- **The PR description has two owners.** `decision.md` is the text above the review guide block, and `pr-review-guide` owns the block. Only `skills/pr-review-guide/scripts/pr-body.sh` puts them together, so that a rework keeps the ticks of the reviewer.
+- **`pr-review-guide` stands alone.** It works in a repository without the factory. Keep factory paths out of it, other than the `JOB_DIR` files it can read as context.
 - **Two human stops.** Spec approval, and the pull request. The factory never merges.
 - **Conventional Commits.** Use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`) for every commit, and stage files by explicit path (never `git add -A` or `git add .`).
 - **Keep it small.** Before you add an agent, a file, or a step, check that an existing one cannot do the job.

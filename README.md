@@ -1,6 +1,6 @@
 # forgeTemple
 
-A small software factory for **Claude Code**, **Google Antigravity 2.0**, and **OpenAI Codex**. You give it a feature. It writes a spec, builds the feature with tests first, reviews it, and opens a pull request.
+A small software factory for **Claude Code**, **Google Antigravity 2.0**, and **OpenAI Codex**. You give it a feature. It writes a spec, builds the feature with tests first, reviews it, and opens a pull request with a guided review tour.
 
 It is a cross-environment plugin for TypeScript projects. You install it in a project, and you keep the project rules in your own repository.
 
@@ -21,8 +21,9 @@ flowchart TD
     sec -- PASS --> appr["approver<br/>risk summary"]
     appr -- APPROVE --> pr["Push and open<br/>pull request"]
     appr -- ESCALATE --> draft["Push and open<br/>draft pull request"]
-    pr --> stop2{{"STOP 2<br/>You review and merge<br/>the pull request"}}
-    draft --> stop2
+    pr --> guide["pr-review-guide<br/>adds a review tour<br/>to the description"]
+    draft --> guide
+    guide --> stop2{{"STOP 2<br/>You review and merge<br/>the pull request"}}
 ```
 
 | Part | Claude default | Antigravity (Google) default | Codex (OpenAI) default | Changes code |
@@ -169,11 +170,30 @@ Start your agent session in your project.
 | `/forgetemple:factory --branch <feature>` | Starts a job on a branch in the same folder. |
 | `/forgetemple:factory rework <job-id> <note>` | Changes a job after the pull request is open. It updates the PR description to the new decision and adds a short PR comment that says what changed. |
 | `/forgetemple:factory clean <job-id>` | Removes the worktree and the local branch after the merge. |
+| `/forgetemple:pr-review-guide` | Writes or updates the review guide in the description of the PR of this branch. See "Review guide". |
 
 - Worktree mode puts the work in `../<repo-name>-factory/<job-id>`. Your main folder stays clean. You can run one job per session at the same time.
 - Branch mode needs a clean checkout. Run one job at a time.
 - The branch name is `factory/<job-id>`.
 - With no GitHub remote or no `gh` tool, the factory keeps the branch on your disk and stops.
+
+## Review guide
+
+`pr-review-guide` writes a guided tour of a diff into the PR description: a summary, diagrams, the files in chapters with attention tags (🔴 🟡 🟢), links to each diff, and questions to check your understanding. The factory runs it for each job. You can also run it on any branch, with or without the factory:
+
+| Command | What it does |
+| --- | --- |
+| `/forgetemple:pr-review-guide` | Updates the PR of this branch. With no PR, it gives you a Markdown file and a suggested title. |
+| `/forgetemple:pr-review-guide 42` | Updates PR 42. |
+| `/forgetemple:pr-review-guide develop` | Uses `develop` as the base when there is no PR. |
+| `/forgetemple:pr-review-guide --html` | Makes a local HTML page with the important diffs in it. GitHub does not change. |
+| `/forgetemple:pr-review-guide --dry-run` | Writes the Markdown file. GitHub does not change. |
+| `/forgetemple:pr-review-guide --full` | Writes the full guide for a small change too. |
+
+- It never pushes, creates a PR, or changes a title.
+- It replaces only its own block. Your text and the ticks of unchanged files stay.
+- It needs `git`, and `gh` to update a PR. Node is optional: it checks the diagrams and puts them in the HTML page.
+- In a factory job it runs on the model of `approver`. If it fails, the PR stays open with the text of `decision.md`.
 
 ## Dashboard
 
@@ -195,8 +215,10 @@ Each job has a folder `factory/jobs/<job-id>/`. Git ignores it.
 | `build.md` | `implementer` | What was built and the check results. |
 | `round-N/review-code.md` | `reviewer-code` | What it fixed. `VERDICT: PASS` or `CHANGES`. |
 | `round-N/review-security.md` | `reviewer-security` | Findings. `VERDICT: PASS` or `CHANGES`. |
-| `decision.md` | `approver` | Risk summary. `APPROVE` or `ESCALATE`. Becomes the pull request text. |
+| `decision.md` | `approver` | Risk summary. `APPROVE` or `ESCALATE`. Becomes the first part of the pull request text. |
+| `review-guide.md` | `pr-review-guide` | Result of the review guide: its status and its assumptions. |
 | `rework-K.md` | orchestrator | Your rework note. |
+| `pr-body-old.md`, `pr-body.md` | commands in `rework` | The PR description before and after the new decision. |
 | `rework-K-comment.md` | `scripts/rework-comment.sh` | Short PR comment for rework K: your note, the new commits, the changed files, the review verdicts, and the decision. No model writes it. |
 
 ## Change the factory

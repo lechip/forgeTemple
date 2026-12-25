@@ -187,6 +187,7 @@ If the feature text is `#<number>` or a GitHub issue URL, that GitHub issue is t
    - `gh pr create --base <BASE> --head factory/<job-id> --title "<title>" --body-file <JOB_DIR>/decision.md`
    - Add `--draft` if the decision is `ESCALATE`.
 5. Record `prUrl`. Set `stage: "pr-open"`.
+6. Add the review guide (see "Review guide").
 
 ### 9. Stop 2: human reviews the PR
 
@@ -195,16 +196,35 @@ Give the human a short report:
 - The PR link, and if it is a draft, why.
 - The risk level from `decision.md`.
 - The "Manual checks" list from `decision.md`.
+- If the review guide failed: say so, and why.
 - The next commands: `/forgetemple:factory rework <job-id> <note>` or, after the merge, `/forgetemple:factory clean <job-id>`.
 
 Then end your turn.
+
+## Review guide
+
+The `pr-review-guide` skill adds a guided tour of the diff to the PR description, below the text of `decision.md`. It needs the PR URL for its links, so it runs after the PR exists.
+
+1. Delete `JOB_DIR/review-guide.md` if it exists. It is from an earlier round.
+2. Start a fresh general-purpose agent on the resolved model of `approver`, in the way "Agent brief" describes for your environment (in Claude Code: subagent `general-purpose`). Give it these lines:
+
+```
+Read and follow <PLUGIN>/skills/pr-review-guide/SKILL.md.
+PR: <prUrl>
+Repository: <WORK_DIR>
+Context: <JOB_DIR>
+RESULT_FILE: <JOB_DIR>/review-guide.md
+```
+
+3. Read the first line of `JOB_DIR/review-guide.md`: `STATUS: UPDATED` or `STATUS: FAILED`.
+4. If the file is missing or says anything other than `UPDATED`, start the agent one more time. If it fails again, continue. The PR is complete without the guide, so do not set `blocked`.
 
 ## Rework
 
 `/forgetemple:factory rework <job-id> <note>`
 
 1. Read `job.json`. The job must exist and must not be `done`. Resolve the agent models again and update `models`.
-2. Write the note to `JOB_DIR/rework-<k>.md` (the human's words, unchanged). Other than `job.json`, you write only this file and `rework-<k>-comment.md`, and only the script in step 7 writes `rework-<k>-comment.md`.
+2. Write the note to `JOB_DIR/rework-<k>.md` (the human's words, unchanged). Other than `job.json`, this is the only file you write yourself. The commands in step 7 write `rework-<k>-comment.md`, `pr-body-old.md`, and `pr-body.md`.
 3. Add 1 to `round`. Set verdicts and `decision` to `null`, `blocked` to `null`, `stage: "build"`. The rework round limit starts again from zero.
 4. Start a new `implementer` and give it `rework-<k>.md`.
 5. Run steps 5, 6, and 7.
@@ -213,11 +233,14 @@ Then end your turn.
    - `git push`. The open PR updates.
    - `NEW=$(git rev-parse HEAD)`
 7. Update the PR, in `WORK_DIR`:
-   - `gh pr edit <prUrl> --body-file <JOB_DIR>/decision.md`. The PR description now shows the latest decision.
+   - `gh pr view <prUrl> --json body --jq .body > <JOB_DIR>/pr-body-old.md`
+   - `bash <PLUGIN>/skills/pr-review-guide/scripts/pr-body.sh --body <JOB_DIR>/pr-body-old.md --top <JOB_DIR>/decision.md --out <JOB_DIR>/pr-body.md`. It puts the latest decision above the review guide and keeps the guide.
+   - `gh pr edit <prUrl> --body-file <JOB_DIR>/pr-body.md`. If the script fails, skip this command and tell the human the error.
    - `bash <PLUGIN>/scripts/rework-comment.sh <JOB_DIR> <k> $OLD $NEW`. It writes `JOB_DIR/rework-<k>-comment.md` from the job files and git. Do not write or edit this file yourself.
    - `gh pr comment <prUrl> --body-file <JOB_DIR>/rework-<k>-comment.md`.
-   - If the script fails, post no comment. Tell the human the error. The push in step 6 stays.
-8. Report as in step 9.
+   - If `rework-comment.sh` fails, post no comment. Tell the human the error. The push in step 6 stays.
+8. Update the review guide (see "Review guide"). It keeps the ticks of files that did not change.
+9. Report as in step 9 of "New job".
 
 ## Clean
 

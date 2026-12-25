@@ -19,11 +19,11 @@ flowchart TD
     limit -- yes --> impl
     limit -- no --> human(["Factory stops for you"])
     sec -- PASS --> appr["approver<br/>risk summary"]
-    appr -- APPROVE --> pr["Push and open<br/>pull request"]
-    appr -- ESCALATE --> draft["Push and open<br/>draft pull request"]
+    appr --> pr["Push, then find or open<br/>a draft pull request"]
     pr --> guide["pr-review-guide<br/>adds a review tour<br/>to the description"]
-    draft --> guide
-    guide --> stop2{{"STOP 2<br/>You review and merge<br/>the pull request"}}
+    guide -- APPROVE --> ready["Mark ready<br/>for review"]
+    guide -- "ESCALATE<br/>(stays a draft)" --> stop2
+    ready --> stop2{{"STOP 2<br/>You review and merge<br/>the pull request"}}
 ```
 
 | Part | Claude default | Antigravity (Google) default | Codex (OpenAI) default | Changes code |
@@ -175,6 +175,8 @@ Start your agent session in your project.
 - Worktree mode puts the work in `../<repo-name>-factory/<job-id>`. Your main folder stays clean. You can run one job per session at the same time.
 - Branch mode needs a clean checkout. Run one job at a time.
 - The branch name is `factory/<job-id>`.
+- The pull request opens as a draft. When the review guide is in it, the factory marks it ready for review if the decision is `APPROVE`. With `ESCALATE` it stays a draft.
+- If the job branch already has an open pull request, the factory updates it. The decision then replaces the text above the review guide.
 - With no GitHub remote or no `gh` tool, the factory keeps the branch on your disk and stops.
 
 ## Review guide
@@ -218,7 +220,7 @@ Each job has a folder `factory/jobs/<job-id>/`. Git ignores it.
 | `decision.md` | `approver` | Risk summary. `APPROVE` or `ESCALATE`. Becomes the first part of the pull request text. |
 | `review-guide.md` | `pr-review-guide` | Result of the review guide: its status and its assumptions. |
 | `rework-K.md` | orchestrator | Your rework note. |
-| `pr-body-old.md`, `pr-body.md` | commands in `rework` | The PR description before and after the new decision. |
+| `pr-body-old.md`, `pr-body.md` | orchestrator commands | The description of an existing pull request, before and after the new decision. |
 | `rework-K-comment.md` | `scripts/rework-comment.sh` | Short PR comment for rework K: your note, the new commits, the changed files, the review verdicts, and the decision. No model writes it. |
 
 ## Change the factory
